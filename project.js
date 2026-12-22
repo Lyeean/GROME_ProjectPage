@@ -22,9 +22,24 @@ function sceneThumbnails(host,items,choose){
   host.replaceChildren(...buttons);
   return {select(index){host.dataset.selectedIndex=String(index);buttons.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===index)));},label(index,label){buttons[index].title=label;buttons[index].setAttribute('aria-label',`Select ${label}`);}};
 }
-function cyclicSceneSteps(prefix,count,choose){
-  const step=offset=>{const index=Number($(prefix+'-thumbnails').dataset.selectedIndex??0);choose((index+offset+count)%count);};
-  $(prefix+'-previous').addEventListener('click',()=>step(-1));$(prefix+'-next').addEventListener('click',()=>step(1));
+function externalScenePicker(prefix,items,choose){
+  const rail=$(prefix+'-thumbnails'),count=items.length;
+  const navigation=sceneThumbnails(rail,items,choose);
+  function step(offset){
+    const current=Number(rail.dataset.selectedIndex??0);
+    const next=(current+offset+count)%count;
+    // Shift the four visible choices by one, keeping the selection in its slot.
+    if(offset>0)rail.append(rail.firstElementChild);
+    else rail.prepend(rail.lastElementChild);
+    choose(next);
+  }
+  $(prefix+'-previous').addEventListener('click',()=>step(-1));
+  $(prefix+'-next').addEventListener('click',()=>step(1));
+  return {...navigation,select(index){
+    navigation.select(index);
+    [...rail.children].forEach((button,i)=>button.hidden=i>=4);
+    $(prefix+'-position').textContent=(index+1)+' / '+count;
+  }};
 }
 const prettyStyle=style=>({static:'Static scene',dynamic:'Dynamic scene'}[style]??style.replaceAll('_',' '));
 
@@ -79,12 +94,12 @@ function drawGallery(){
   const fragment=document.createDocumentFragment();
   for(const item of visible){
     const button=document.createElement('button');button.type='button';button.className='gallery-card';
-    const title=item.category||'World exploration';const label=title.replaceAll('_',' ');
-    button.setAttribute('aria-label',`Play ${prettyStyle(item.style)} ${label}`);
+    const label=item.title;
+    button.setAttribute('aria-label',`Play ${label}`);
     const imageBox=document.createElement('div');imageBox.className='gallery-image';
-    const image=document.createElement('img');image.src=item.poster;image.alt=`${prettyStyle(item.style)} ${label}`;image.loading='lazy';imageBox.append(image);attachGalleryPreview(button,imageBox,item);
+    const image=document.createElement('img');image.src=item.poster;image.alt=label;image.loading='lazy';imageBox.append(image);attachGalleryPreview(button,imageBox,item);
     const meta=document.createElement('div');meta.className='gallery-meta';
-    const heading=document.createElement('h3');heading.textContent=label.charAt(0).toUpperCase()+label.slice(1);
+    const heading=document.createElement('h3');heading.textContent=label;
     const style=document.createElement('span');style.textContent=prettyStyle(item.style);meta.append(heading,style);const tags=document.createElement('div');tags.className='gallery-tag-list';for(const tag of item.tags??[]){const chip=document.createElement('small');chip.textContent=tagLabels[tag]??tag;tags.append(chip);}meta.append(tags);button.append(imageBox,meta);
     button.addEventListener('click',()=>{stopGalleryPreview();openVideo(item,`${prettyStyle(item.style)} · ${label}`);});fragment.append(button);
   }
@@ -104,7 +119,7 @@ document.querySelectorAll('.memory-case-carousel').forEach(carousel=>{
 });
 
 // Read recorded camera controls for every memory example and follow its video clock.
-fetch('assets/memory-cases.json').then(response=>{if(!response.ok)throw Error('Missing memory cases');return response.json();}).then(manifest=>{
+fetch('assets/memory-cases.json?v=4').then(response=>{if(!response.ok)throw Error('Missing memory cases');return response.json();}).then(manifest=>{
   const items=[...manifest.static,...manifest.dynamic];
   document.querySelectorAll('[data-memory-case]').forEach(card=>{
     const item=items.find(item=>item.id===card.dataset.memoryCase);if(!item)return;
@@ -217,7 +232,9 @@ function memoryPanel(prefix){
   }
   new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;if(visible&&host.dataset.status!=='ready'&&host.dataset.status!=='loading')render();},{rootMargin:'300px'}).observe(panel);
   return {setEntry(value,pendingMessage=''){
-    selection++;viewer?.clearMemory(prefix);entry=value;message=pendingMessage;host.dataset.status=value?.ply?'queued':'missing';status.hidden=false;status.textContent=pendingMessage||(value?.ply?'Loading input memory…':'Input point cloud coming soon.');$(prefix+'-memory-reset').disabled=true;$(prefix+'-memory-count').textContent='';download.hidden=!value?.ply;if(value?.ply)download.href=value.ply;else download.removeAttribute('href');render();
+    selection++;viewer?.clearMemory(prefix);entry=value;
+    $(prefix+'-source').textContent=entry?.label??'';
+    message=pendingMessage;host.dataset.status=value?.ply?'queued':'missing';status.hidden=false;status.textContent=pendingMessage||(value?.ply?'Loading input memory…':'Input point cloud coming soon.');$(prefix+'-memory-reset').disabled=true;$(prefix+'-memory-count').textContent='';download.hidden=!value?.ply;if(value?.ply)download.href=value.ply;else download.removeAttribute('href');render();
   }};
 }
 
@@ -258,7 +275,7 @@ for(const button of identityCarousel.querySelectorAll('[data-identity-key]'))but
 for(const video of identityCarousel.querySelectorAll('video'))for(const event of ['timeupdate','seeking','seeked','loadedmetadata','ended'])video.addEventListener(event,()=>{if(video===selectedIdentityVideo())updateIdentityAction();});
 showIdentityPage(0);
 
-fetch('assets/media-catalog.json').then(response=>{if(!response.ok)throw Error('Missing media catalog');return response.json();}).then(catalog=>{
+fetch('assets/media-catalog.json?v=9').then(response=>{if(!response.ok)throw Error('Missing media catalog');return response.json();}).then(catalog=>{
   const rollouts=catalog.third_person_consistency;
   identityItems=rollouts;
   identityNavigation=sceneThumbnails($('identity-scene-thumbnails'),rollouts,showIdentityPage);identityNavigation.select(identityPage);
@@ -280,7 +297,7 @@ fetch('assets/media-catalog.json').then(response=>{if(!response.ok)throw Error('
     const item=continuation[index];if(!item)return;stopGalleryPreview();continuationNavigation.select(index);setVideo($('continuation-video'),item);const selection=++continuationSelection;continuationPanel.setEntry(null,'Loading input memory…');
     try{const manifest=await continuationManifest;if(selection!==continuationSelection)return;continuationPanel.setEntry(manifest.cases[item.video]);}catch(error){if(selection===continuationSelection)continuationPanel.setEntry(null,'The input point cloud could not be loaded.');console.warn(error.message);}
   }
-  const continuationNavigation=sceneThumbnails($('continuation-thumbnails'),continuation,chooseContinuation);cyclicSceneSteps('continuation',continuation.length,chooseContinuation);
+  const continuationNavigation=externalScenePicker('continuation',continuation,chooseContinuation);
   continuationManifest.then(manifest=>continuation.forEach((item,index)=>continuationNavigation.label(index,manifest.cases[item.video]?.label??item.title))).catch(()=>{});
   if(continuation.length)chooseContinuation(0);
   async function chooseCompositionMemory(){
@@ -288,7 +305,7 @@ fetch('assets/media-catalog.json').then(response=>{if(!response.ok)throw Error('
     try{const manifest=await compositionManifest;if(selection!==compositionSelection)return;const entry=manifest.cases[compositions[compositionIndex].video];compositionPanel.setEntry(entry);}catch(error){if(selection===compositionSelection)compositionPanel.setEntry(null,'The input point cloud could not be loaded.');console.warn(error.message);}
   }
   function selectComposition(index){compositionIndex=index;const item=compositions[index];if(!item)return;stopGalleryPreview();compositionNavigation.select(index);setVideo($('composition-video'),item);chooseCompositionMemory();}
-  const compositionNavigation=sceneThumbnails($('composition-thumbnails'),compositions,selectComposition);cyclicSceneSteps('composition',compositions.length,selectComposition);
+  const compositionNavigation=externalScenePicker('composition',compositions,selectComposition);
   compositionManifest.then(manifest=>compositions.forEach((item,index)=>compositionNavigation.label(index,manifest.cases[item.video]?.label??item.title))).catch(()=>{});
   if(compositions.length)selectComposition(0);
   galleryItems=catalog.more_results;drawGallery();
@@ -312,25 +329,37 @@ const pageDirectory=$('page-directory');
 const directoryLinks=[...pageDirectory.querySelectorAll('a')];
 const directorySections=directoryLinks.map(link=>$(link.hash.slice(1)));
 let directoryFrame=0;
+let selectedCapability=location.hash==='#long-horizon'?1:0;
+function selectCapability(index){
+  selectedCapability=index;
+  queueDirectory();
+}
+directorySections.slice(0,2).forEach((section,index)=>{
+  section.addEventListener('pointerdown',()=>selectCapability(index));
+  section.addEventListener('focusin',()=>selectCapability(index));
+});
+window.addEventListener('hashchange',()=>selectCapability(location.hash==='#long-horizon'?1:0));
 function updateDirectory(){
   directoryFrame=0;
   const anchor=Math.min(180,innerHeight*.24);
   let active=-1;
   directorySections.forEach((section,index)=>{if(section.getBoundingClientRect().top<=anchor)active=index;});
+  const paired=directorySections[0].offsetTop===directorySections[1].offsetTop;
+  if(paired&&active===1)active=selectedCapability;
   if(innerHeight+scrollY>=document.documentElement.scrollHeight-3)active=directorySections.length-1;
   directoryLinks.forEach((link,index)=>{link.classList.toggle('active',index===active);link.classList.toggle('past',index<active);if(index===active)link.setAttribute('aria-current','location');else link.removeAttribute('aria-current');});
   pageDirectory.dataset.activeSection=active<0?'':directorySections[active].id;
-  const nav=pageDirectory.querySelector('nav'),markerY=index=>directoryLinks[index].offsetTop+(matchMedia('(max-width:1199px)').matches?22:20);
+  const nav=pageDirectory.querySelector('nav'),markerY=index=>directoryLinks[index].offsetTop+(compactDirectory.matches?22:20);
   const first=markerY(0),last=markerY(directoryLinks.length-1);
   let filled=0;
-  if(active>=0){const next=Math.min(active+1,directoryLinks.length-1),top=directorySections[active].getBoundingClientRect().top,nextTop=directorySections[next].getBoundingClientRect().top;const fraction=next===active?0:Math.max(0,Math.min(1,(anchor-top)/(nextTop-top)));filled=markerY(active)+(markerY(next)-markerY(active))*fraction-first;}
+  if(active>=0){const next=paired&&active===0?2:Math.min(active+1,directoryLinks.length-1),top=directorySections[active].getBoundingClientRect().top,nextTop=directorySections[next].getBoundingClientRect().top;const fraction=next===active?0:Math.max(0,Math.min(1,(anchor-top)/(nextTop-top)));filled=markerY(active)+(markerY(next)-markerY(active))*fraction-first;}
   nav.style.setProperty('--route-start',`${first}px`);nav.style.setProperty('--route-end',`${last}px`);nav.style.setProperty('--route-progress',`${filled}px`);
 }
 function queueDirectory(){if(!directoryFrame)directoryFrame=requestAnimationFrame(updateDirectory);}
 window.addEventListener('scroll',queueDirectory,{passive:true});window.addEventListener('resize',queueDirectory);
 new ResizeObserver(queueDirectory).observe(document.querySelector('main'));
 new ResizeObserver(queueDirectory).observe(pageDirectory.querySelector('nav'));
-const directoryToggle=$('directory-toggle'),compactDirectory=matchMedia('(max-width:1199px)');
+const directoryToggle=$('directory-toggle'),compactDirectory=matchMedia('(width < 1280px)');
 let directoryIdleTimer;
 pageDirectory.dataset.scrolling='false';
 window.addEventListener('scroll',()=>{
@@ -341,8 +370,8 @@ window.addEventListener('scroll',()=>{
 },{passive:true});
 function setDirectoryOpen(open){pageDirectory.dataset.open=String(open);directoryToggle.setAttribute('aria-expanded',String(open));pageDirectory.inert=compactDirectory.matches&&!open;}
 directoryToggle.addEventListener('click',()=>setDirectoryOpen(pageDirectory.dataset.open!=='true'));
-directoryLinks.forEach(link=>link.addEventListener('click',()=>setDirectoryOpen(false)));
-document.addEventListener('pointerdown',event=>{if(!pageDirectory.contains(event.target)&&!directoryToggle.contains(event.target))setDirectoryOpen(false);});
+directoryLinks.forEach((link,index)=>link.addEventListener('click',()=>{if(index<2)selectCapability(index);setDirectoryOpen(false);}));
+document.addEventListener('click',event=>{if(!pageDirectory.contains(event.target)&&!directoryToggle.contains(event.target))setDirectoryOpen(false);});
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&pageDirectory.dataset.open==='true'){setDirectoryOpen(false);directoryToggle.focus();}});
 compactDirectory.addEventListener('change',()=>setDirectoryOpen(false));setDirectoryOpen(false);
 updateDirectory();

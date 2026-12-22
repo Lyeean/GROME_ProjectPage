@@ -207,3 +207,31 @@ html[data-theme] #applications .memory-standalone:not(.expanded) .memory-viewer-
 /* Center the number glyphs themselves, without tracking or padding offsets. */
 .module-heading-section .module-number{display:grid;place-items:center;padding:0;text-align:center;letter-spacing:0;font-variant-numeric:lining-nums tabular-nums}
 .module-number-text{display:block;line-height:1;text-box-trim:trim-both;text-box-edge:cap alphabetic}
+
+/* Pair the two controls when each demo has enough room for a video and inputs. */
+.capability-pair{display:contents}
+@media(min-width:960px){
+ .capability-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px;margin-top:48px}
+ .capability-pair>:is(#capabilities,#long-horizon){display:grid;grid-row:span 2;grid-template-rows:subgrid;min-width:0;padding:0;margin:0}
+ .capability-pair>#long-horizon::before{display:none}
+ .capability-pair .module-heading-section{grid-template-columns:56px 1fr;align-items:start;gap:14px;margin-bottom:20px;align-self:start}
+ .capability-pair .module-number{align-self:start;width:56px;height:74px;min-height:74px;font-size:42px;letter-spacing:-2px}
+ .capability-pair .module-title{font-size:clamp(24px,2vw,34px)}
+ .capability-pair .module-subtitle{font-size:16px;line-height:1.5;margin-top:8px}
+ .capability-pair :is(.identity-carousel,.memory-case-carousel){align-self:start}
+ #capabilities .memory-case-layout,.capability-pair .identity-carousel{display:flex;flex-direction:column;gap:0;align-items:stretch}
+ .capability-pair .identity-case-layout{display:contents}
+ #capabilities .memory-case-output,.capability-pair .identity-grid{order:-1;width:100%;border:0}
+ .capability-pair .identity-grid video{width:100%;aspect-ratio:16/9;height:auto}
+ .capability-pair .identity-carousel{border:1px solid var(--line);border-radius:var(--card-radius);overflow:hidden;background:var(--surface)}
+ html[data-theme] .capability-pair .identity-carousel :is(.media-card,.identity-inputs){border:0;border-radius:0}
+ #capabilities .memory-case-output>.case-thumbnail-rail,#identity-scene-thumbnails{display:flex;flex-direction:row;justify-content:center;gap:5px;width:100%;margin:0;padding:10px 6px}
+ #capabilities .memory-case-output .scene-thumbnail,#identity-scene-thumbnails .scene-thumbnail{width:calc((100% - 20px)/5);padding:2px}
+ #capabilities .memory-case-input,.capability-pair .identity-inputs{order:1;display:grid;grid-template-columns:40% 1fr;align-items:start;border-top:1px solid var(--line)}
+ #capabilities .memory-case-prompt,.capability-pair .identity-prompt-panel{min-height:160px;grid-column:2;grid-row:1/3;border-top:0;border-left:1px solid var(--line);align-self:stretch}
+ .capability-pair .identity-input-image{grid-row:1/3}
+ .capability-pair .identity-action-panel{grid-column:1/-1;grid-row:3}
+ .capability-pair #capabilities .identity-action-panel .identity-input-controls,.capability-pair #long-horizon .identity-input-controls{justify-content:center;gap:32px;padding:0 10px 16px}
+ .capability-pair #capabilities .identity-keyboard,.capability-pair #long-horizon .identity-keyboard{grid-template-columns:repeat(3,32px);grid-template-rows:repeat(2,30px);gap:4px}
+ .capability-pair #long-horizon .identity-keyboard button{font-size:16px}
+}
